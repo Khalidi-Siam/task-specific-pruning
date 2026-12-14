@@ -1,13 +1,12 @@
-# Task-Specific Neuron Pruning for LLMs
+# Exploring Task-Specific Neurons in Specialized Large Language Models
 
-A research pipeline for **task-specific structural pruning** of large language models (LLMs). The pipeline identifies task-relevant neurons via selectivity scoring based on neuron activation, physically prunes neurons from each MLP layers, fine-tunes the pruned models, and evaluates the results across multiple tasks and pruning strategies.
+An empirical investigation of **task-specific neuron specialization** in large language models (LLMs) specialized for mathematical reasoning and code generation. The project uses activation-based neuron selectivity and systematic pruning as experimental interventions to examine how task-relevant neurons are distributed, how strongly model capabilities depend on them, and how neuron removal affects generation behavior and post-pruning recovery.
 
-You will find all the supplementary material in this anonymous link: https://anonymous.4open.science/r/task-specific-pruning-EC02/
 ---
 
 ## Table of Contents
 
-1. [Project Overview](#project-overview)
+1. [Research Overview](#research-overview)
 2. [Environment Setup](#environment-setup)
 3. [Project Structure](#project-structure)
 4. [Pipeline Walkthrough](#pipeline-walkthrough)
@@ -24,17 +23,27 @@ You will find all the supplementary material in this anonymous link: https://ano
 
 ## Research Overview
 
-This research investigates whether pruning neurons that are **not relevant to a target task** (e.g., math or code) can reduce model size while preserving task performance in task specific large language models.
+This project investigates the **existence, importance, and distribution of task-specific neurons** in language models specialized for mathematical reasoning and code generation. Rather than treating pruning solely as a compression technique, we use activation-based neuron selectivity and systematic neuron removal as empirical methods to understand how specialized capabilities are represented within these models.
 
-Three pruning strategies are supported and compared:
+The experiments compare three neuron-removal strategies:
 
-| Strategy | Description |
+| Strategy | Role in the investigation |
 |---|---|
-| **Selective Pruning** | Removes neurons with the *lowest* selectivity score for the target task |
-| **Reverse Pruning** | Removes neurons with the *highest* selectivity score (ablation baseline) |
-| **Random Pruning** | Removes neurons chosen at random (controlled baseline, seeded for reproducibility) |
+| **Selective Pruning** | Removes neurons with the *lowest* target-task selectivity to examine how much less task-relevant neurons contribute to performance |
+| **Reverse Pruning** | Removes neurons with the *highest* target-task selectivity to test the importance of highly task-relevant neurons |
+| **Random Pruning** | Removes randomly selected neurons as a controlled baseline |
 
-Evaluated tasks: **Math**, **Code**, **QnA**, **Conversational**
+The study evaluates **Math** and **Code** as target tasks, with **QnA** and **Conversational** data used as distractor tasks when estimating neuron selectivity. Experiments include Qwen2.5 Math and Coder models at 1.5B and 7B scales, with Mathstral-7B used to examine generalization beyond the Qwen family.
+
+### Key Findings
+
+- Activation-based selective pruning preserves target-task performance better than random pruning.
+- Removing approximately **10% of the most task-relevant neurons** can cause complete task-performance collapse.
+- Removing approximately **30–35% of less task-relevant neurons** causes comparatively more modest degradation.
+- Neuron removal can disrupt generation, including EOS prediction, degeneration loops, and unstable outputs.
+- Post-pruning fine-tuning substantially recovers task performance and generation stability.
+
+Model-size reduction, VRAM usage, and inference throughput are also measured as complementary observations; the primary focus is understanding task-specific neuron specialization.
 
 ---
 
@@ -69,8 +78,8 @@ pip install -r requirements.txt
 | `torch`, `transformers`, `accelerate` | Model loading, generation, training |
 | `peft` | LoRA-based fine-tuning |
 | `datasets`, `evaluate` | Dataset loading and metrics |
-| `bert-score` | BERTScore for QnA evaluation |
-| `sentence-transformers` | SBERT cosine similarity for conversational evaluation |
+| `bert-score` | BERTScore for QnA evaluation (not used or reported in the paper) |
+| `sentence-transformers` | SBERT cosine similarity for conversational evaluation (not used or reported in the paper) |
 | `human-eval` | HumanEval benchmark for code evaluation |
 | `scikit-learn`, `numpy`, `pandas` | Selectivity score computation and analysis |
 
@@ -81,11 +90,11 @@ pip install -r requirements.txt
 ```
 task-specific-pruning/
 │
-├── run_selective_pruning_experiment.py  # Step 2: Capture activations & compute scores
+├── run_selective_pruning_experiment.py  # Step 2: Capture activations & estimate task-specific neuron selectivity
 │
-├── selective_pruning.py              # Step 3a: Selective pruning
-├── random_pruning.py                 # Step 3b: Random pruning (baseline)
-├── reverse_pruning.py                # Step 3c: Reverse pruning (ablation)
+├── selective_pruning.py              # Step 3a: Selective neuron removal
+├── random_pruning.py                 # Step 3b: Random neuron removal (baseline)
+├── reverse_pruning.py                # Step 3c: Reverse neuron removal (importance test)
 │
 ├── Fine Tune/
 │   ├── Math Finetune/                # Step 4: Fine-tuning pipeline for math models
@@ -101,8 +110,8 @@ task-specific-pruning/
 ├── original_model_human_eval_script.py  # Step 6b: HumanEval inference for the original model
 ├── human_eval_script.py              # Step 6b: HumanEval inference for pruned/fine-tuned models
 ├── human_eval_summary.py             # Step 6b: Aggregate all HumanEval results into a summary CSV
-├── bert_score_eval.py                # Step 6c: QnA benchmark — BERTScore F1 summary
-├── sbert_score_eval.py               # Step 6d: Conversational benchmark — SBERT cosine similarity
+├── bert_score_eval.py                # Step 6c: QnA benchmark — BERTScore F1 summary (not used or reported in the paper)
+├── sbert_score_eval.py               # Step 6d: Conversational benchmark — SBERT cosine similarity (not used or reported in the paper)
 ├── trap_count.py                     # Step 6e: Trap count summary (all task types)
 │
 ├── datasets/                         # Pre-built labeled datasets (ready to use)
@@ -571,7 +580,7 @@ The CSV summarises Pass@1 (%) for the original model and all pruning variants ac
 
 ---
 
-#### 6c. QnA — BERTScore F1
+#### 6c. QnA — BERTScore F1 (not used or reported in the paper)
 
 **Script:** `bert_score_eval.py`
 
@@ -594,7 +603,7 @@ The CSV contains F1 scores for each pruning strategy (selective, random×2, reve
 
 ---
 
-#### 6d. Conversational — SBERT Cosine Similarity
+#### 6d. Conversational — SBERT Cosine Similarity (not used or reported in the paper)
 
 **Script:** `sbert_score_eval.py`
 
@@ -726,8 +735,8 @@ task-specific-pruning/
 │       └── ...
 │
 ├── semantic_similarity_result/            # Step 6c & 6d output
-│   ├── bert_score_summary_<task>_<model>.csv
-│   └── sbert_summary_<task>_<model>.csv
+│   ├── bert_score_summary_<task>_<model>.csv  # (not used or reported in the paper)
+│   └── sbert_summary_<task>_<model>.csv   # (not used or reported in the paper)
 │
 ├── em_summary_<model-name>.csv            # Step 6a output
 ├── humaneval_summary_<model-name>.csv     # Step 6b output
